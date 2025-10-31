@@ -1,6 +1,6 @@
 use std::task::Context;
 
-use anchor_lang::{Accounts, Key, ToAccountInfo, prelude::{Account, CpiContext, InterfaceAccount, Program, Signer, System}};
+use anchor_lang::{Accounts, Bumps, Key, ToAccountInfo, prelude::{Account, CpiContext, InterfaceAccount, Program, Signer, System}};
 use anchor_spl::{ associated_token::AssociatedToken, token::{Mint, TokenAccount}, 
 token_interface::{TokenInterface, TransferChecked}};
 
@@ -19,6 +19,7 @@ pub struct Make<'info>{
     pub mint_a_ata: InterfaceAccount<'info, TokenAccount>,
     #[account(init,
     payer=maker,
+    has_one = mint_a,
     seeds=[b"escrow", maker.key().as_ref(), seed.to_le_bytes().as_ref()] //this seed it being passed in by user
     space = 8 + Escrow::INIT_SPACE
     bump)]
@@ -38,19 +39,26 @@ pub struct Make<'info>{
 }
 
 impl<'info> Make<'info> {
-    pub fn init_escrow(&mut self, seed: u64, receive: u64, bumps: &Make) -> Result<()> //&mut self to access struct above
+    pub fn init_escrow(&mut self, seed: u64, receive: u64, bumps: &MakeBumps) -> Result<()> //&mut self to access struct above
         {self.escrow.set_inner(
             Escrow{ seed, maker: self.maker.key(), mint_a: self.mint_a.key(), mint_b: self.mint_b.key(), receive, bump: bumps }
         );
         Ok(())
     }
-    pub fn deposit(&mut self, amount: u64) -> Result<()>{
+    pub fn deposit(&mut self, amount: u64) -> Result<(), e>{
         // user (ATA) --> escrow
         // escrow --> vault
         let transfer_checked = TransferChecked { 
-            from: self.mint_a_ata.to_account_info(), mint: self.mint_a.to_account_info(), to: self.vault.to_account_info(), authority: self.maker.to_account_info()};
-        let cpi_ctx = CpiContext::new(self.token_program.to_account_info(), accounts);
-        transfer_checked(cpi_ctx, amount, decimals);
+            from: self.mint_a_ata.to_account_info(), mint: self.mint_a.to_account_info(), to: self.vault.to_account_info(), authority: self.escrow.to_account_info()};
+        let transfer_cpi_ctx = CpiContext::new(self.token_program.to_account_info(), accounts);
+        transfer_checked(transfer_cpi_ctx, amount, decimals);
+
+        let close_accounts = CloseAccount {
+            account: self.vault.to_account_info(),
+            desination: self.mint_a_ata.to_account_info(),
+            authority: self.escrow
+        }
+
         Ok(())
     }
 }
