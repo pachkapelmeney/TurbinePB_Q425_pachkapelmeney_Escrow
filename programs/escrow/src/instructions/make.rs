@@ -1,0 +1,53 @@
+use std::task::Context;
+
+use anchor_lang::{Accounts, Key, prelude::{Account, InterfaceAccount, Program, Signer, System}};
+use anchor_spl::{ associated_token::AssociatedToken, token::{Mint, TokenAccount}, 
+token_interface::{TokenInterface, TransferChecked}};
+
+use crate::state::Escrow;
+
+#[derive(Accounts)]
+#[instruction(seed: u64)] // what the user gonna pass in, gonna be saved in a seed filed in a struct
+pub struct Make<'info>{
+    pub maker: Signer<'info>,
+    pub mint_a: InterfaceAccount<'info, Mint>,
+    pub mint_b: InterfaceAccount<'info, Mint>,
+    #[account(mut, 
+        assotiated_token::mint = mint_a,
+        assotiated_token::authority = maker,
+        associated_token::token_program = token_program)]
+    pub mint_a_ata: InterfaceAccount<'info, TokenAccount>,
+    #[account(init,
+    payer=maker,
+    seeds=[b"escrow", maker.key().as_ref(), seed.to_le_bytes().as_ref()] //this seed it being passed in by user
+    space = 8 + Escrow::INIT_SPACE
+    bump)]
+    pub escrow: Account<'info, Escrow>,
+    #[account(
+        mut, init,
+        associated_token::mint = mint_a,//of what type the Coin type is going to be?
+        associated_token::authority = escrow, //escrow is going to move in and out the tokens in vault, once the conditions are met
+        associated_token::token_program = token_program // what type of class of f-tions we're gonna use?
+    )]
+    pub vault: InterfaceAccount<'info, TokenAccount>,
+
+    //programs that we're gonna use
+    pub system_program: Program<'info, System>,
+    pub token_program: Program<'info, TokenInterface>,
+    pub associated_token_program: Program<'info,AssociatedToken>
+}
+
+impl<'info> Make<'info> {
+    pub fn init_escrow(&mut self, seed: u64, receive: u64, bumps: &Make) -> Result<()> //&mut self to access struct above
+        {self.escrow.set_inner(
+            Escrow{ seed, maker: self.maker.key(), mint_a: self.mint_a.key(), mint_b: self.mint_b.key(), receive, bump: bumps }
+        );
+        Ok(())
+    }
+    pub fn deposit(ctx: Context<Make>) -> Result<()>{
+        
+        let transfer_checked = TransferChecked { 
+            from: self., mint: self.mint_a, to: , authority: self.maker }
+        Ok(())
+    }
+}
