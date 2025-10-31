@@ -1,6 +1,6 @@
 use std::task::Context;
 
-use anchor_lang::{Accounts, Key, prelude::{Account, InterfaceAccount, Program, Signer, System}};
+use anchor_lang::{Accounts, Key, ToAccountInfo, prelude::{Account, CpiContext, InterfaceAccount, Program, Signer, System}};
 use anchor_spl::{ associated_token::AssociatedToken, token::{Mint, TokenAccount}, 
 token_interface::{TokenInterface, TransferChecked}};
 
@@ -44,10 +44,13 @@ impl<'info> Make<'info> {
         );
         Ok(())
     }
-    pub fn deposit(ctx: Context<Make>) -> Result<()>{
-        
+    pub fn deposit(&mut self, amount: u64) -> Result<()>{
+        // user (ATA) --> escrow
+        // escrow --> vault
         let transfer_checked = TransferChecked { 
-            from: self., mint: self.mint_a, to: , authority: self.maker }
+            from: self.mint_a_ata.to_account_info(), mint: self.mint_a.to_account_info(), to: self.vault.to_account_info(), authority: self.maker.to_account_info()};
+        let cpi_ctx = CpiContext::new(self.token_program.to_account_info(), accounts);
+        transfer_checked(cpi_ctx, amount, decimals);
         Ok(())
     }
 }
