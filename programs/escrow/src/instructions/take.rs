@@ -20,21 +20,25 @@ pub struct Take<'info>{
         associated_token::token_program = token_program)]
     pub mint_a_ata: InterfaceAccount<'info, TokenAccount>,
     #[account(init,
-    payer=maker,
-    has_one = mint_a,
     seeds=[b"escrow", maker.key().as_ref(), seed.to_le_bytes().as_ref()] //this seed it being passed in by user
-    space = 8 + Escrow::INIT_SPACE
-    bump)]
+    bump = escrow.bump)]
     pub escrow: Account<'info, Escrow>,
+
+    #[account(mut, 
+        init_if_needed,
+        assotiated_token::mint = mint_a,
+        assotiated_token::authority = taker,
+        associated_token::token_program = token_program)]
+    pub taker_ata_a: InterfaceAccount<'info, TokenAccount>,
 
     #[account(mut, 
         assotiated_token::mint = mint_b,
         assotiated_token::authority = taker,
         associated_token::token_program = token_program)]
-    pub taker_ata: InterfaceAccount<'info, TokenAccount>,
+    pub taker_ata_b: InterfaceAccount<'info, TokenAccount>,
 
     #[account(
-        mut, init,
+        mut, 
         associated_token::mint = mint_a,//of what type the Coin type is going to be?
         associated_token::authority = escrow, //escrow is going to move in and out the tokens in vault, once the conditions are met
         associated_token::token_program = token_program // what type of class of f-tions we're gonna use?
@@ -48,15 +52,9 @@ pub struct Take<'info>{
 }
 
 impl<'info> Take<'info> {
-    pub fn init_escrow(&mut self, seed: u64, receive: u64, bumps: &MakeBumps) -> Result<()> //&mut self to access struct above
-        {self.escrow.set_inner(
-            Escrow{ seed, maker: self.taker.key(), mint_a: self.mint_a.key(), mint_b: self.mint_b.key(), receive, bump: bumps }
-        );
-        Ok(())
-    }
+    
     pub fn deposit(&mut self, amount: u64) -> Result<(), e>{
-        // user (ATA) --> escrow
-        // escrow --> vault
+        // user (ATA) --> escrow's vault 
         let transfer_checked = TransferChecked { 
             from: self.mint_a_ata.to_account_info(), mint: self.mint_a.to_account_info(), to: self.vault.to_account_info(), authority: self.escrow.to_account_info()};
         let transfer_cpi_ctx = CpiContext::new(self.token_program.to_account_info(), accounts);
@@ -69,5 +67,10 @@ impl<'info> Take<'info> {
         }
 
         Ok(())
+    }
+
+    pub fn withdraw_and_close(&mut self) -> Result<(), e> {
+        //escrow's vault --> Signer
+        // ATA_a.close()
     }
 }

@@ -26,6 +26,7 @@ pub struct Make<'info>{
     pub escrow: Account<'info, Escrow>,
     #[account(
         mut, init,
+        payer = maker,
         associated_token::mint = mint_a,//of what type the Coin type is going to be?
         associated_token::authority = escrow, //escrow is going to move in and out the tokens in vault, once the conditions are met
         associated_token::token_program = token_program // what type of class of f-tions we're gonna use?
